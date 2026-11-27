@@ -18,7 +18,7 @@ from tkinter import filedialog, messagebox, ttk
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 APP_TITLE = "docx2md 文档转换助手"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 CONTACT_EMAIL = "dhly2004@gmail.com"
 
 
