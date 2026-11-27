@@ -41,6 +41,8 @@ def build_parser():
                    help="输出文件夹（与位置参数同时给出时以本项为准）")
     p.add_argument("--flat", action="store_true",
                    help="Dify 扁平模式：### 及以下标题还原为正文")
+    p.add_argument("--no-images", action="store_true",
+                   help="不提取 Word 内嵌图片（默认提取到输出目录/images 并在 md 中引用）")
     p.add_argument("-v", "--verbose", action="store_true",
                    help="输出 DEBUG 级日志")
     p.add_argument("--log-file", default=None,
@@ -84,7 +86,8 @@ def main(argv=None):
     dst = Path(dst_raw).expanduser().resolve() if dst_raw else src / "dify_md"
     flat = args.flat or args.legacy_flat.lower() == "flat"
 
-    result = convert(src, dst, flat=flat, log=lambda m: logger.info(m))
+    result = convert(src, dst, flat=flat, log=lambda m: logger.info(m),
+                     extract_images=not args.no_images)
 
     if not result["ok"]:
         sys.exit(result["message"])

@@ -65,6 +65,7 @@ class App:
         self.custom_out_var = tk.BooleanVar(value=False)
         self.out_var = tk.StringVar()
         self.flat_var = tk.BooleanVar(value=False)
+        self.images_var = tk.BooleanVar(value=True)
         self.last_result = None
 
         self._build_ui()
@@ -120,14 +121,16 @@ class App:
 
         # 选项
         ttk.Checkbutton(cv, text="扁平模式（推荐用于 Dify：把小标题变成正文，避免切出只有标题的碎块）",
-                        variable=self.flat_var).place(x=58, y=392)
-        cv.create_text(64, 424, text="转换只调整标题结构与格式，绝不改动正文里的任何一个字。",
+                        variable=self.flat_var).place(x=58, y=386)
+        ttk.Checkbutton(cv, text="提取 Word 里的图片，保存到 images 文件夹并在 md 中引用",
+                        variable=self.images_var).place(x=58, y=414)
+        cv.create_text(64, 446, text="转换只调整标题结构与格式，绝不改动正文里的任何一个字。",
                        anchor="w", font=("Microsoft YaHei", 9), fill=SUBTEXT)
 
         # 操作按钮
-        self.start_btn = self._button(cv, 64, 452, 168, 50, "开始转换", self._start,
+        self.start_btn = self._button(cv, 64, 474, 168, 50, "开始转换", self._start,
                                       bg=PRIMARY, fg="white", radius=12, font_size=14, bold=True)
-        self.open_btn = self._button(cv, 246, 452, 168, 50, "打开结果文件夹", self._open_result,
+        self.open_btn = self._button(cv, 246, 474, 168, 50, "打开结果文件夹", self._open_result,
                                      bg="#D7E0F5", fg="#9AA6BD", radius=12, font_size=10,
                                      enabled=False)
 
@@ -282,6 +285,7 @@ class App:
 
         dst = self.out_var.get().strip() if self.custom_out_var.get() else None
         flat = self.flat_var.get()
+        images = self.images_var.get()
 
         self.running = True
         self.last_result = None
@@ -292,10 +296,10 @@ class App:
         self.log_text.delete("1.0", "end")
         self._log("开始转换，请稍候……", "info")
 
-        t = threading.Thread(target=self._worker, args=(src, dst, flat), daemon=True)
+        t = threading.Thread(target=self._worker, args=(src, dst, flat, images), daemon=True)
         t.start()
 
-    def _worker(self, src, dst, flat):
+    def _worker(self, src, dst, flat, images=True):
         try:
             from engine import convert
 
@@ -305,7 +309,8 @@ class App:
             def prog(done, total, name):
                 self.msg_queue.put(("progress", (done, total, name)))
 
-            result = convert(src, dst, flat=flat, log=emit, progress=prog)
+            result = convert(src, dst, flat=flat, log=emit, progress=prog,
+                             extract_images=images)
             self.msg_queue.put(("done", result))
         except Exception as e:  # noqa: BLE001
             self.msg_queue.put(("fatal", f"{type(e).__name__}: {e}"))

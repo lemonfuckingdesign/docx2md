@@ -18,9 +18,10 @@ from core.split import _strip_count_suffix, _title_piece_count, split_articles
 from core.render import build_yaml
 from core.convert import convert_one, demote_headings, strip_md_head
 from core.recognize import detect_meta, is_heading_like
+from core.images import collect_images, insert_images
 
 
-def convert(src, dst=None, flat=False, log=None, progress=None):
+def convert(src, dst=None, flat=False, log=None, progress=None, extract_images=True):
     """批量转换一个文件夹下的所有 docx。
 
     参数:
@@ -29,6 +30,7 @@ def convert(src, dst=None, flat=False, log=None, progress=None):
         flat: 是否启用 Dify 扁平模式
         log: 可选回调 log(message: str)，用于界面显示日志
         progress: 可选回调 progress(done: int, total: int, filename: str)
+        extract_images: 是否提取 Word 内嵌图片到 images 子目录并在 md 中引用
 
     返回:
         dict: {
@@ -93,6 +95,14 @@ def convert(src, dst=None, flat=False, log=None, progress=None):
             texts, blanks = split_head_toc_aligned(texts, blanks)
             texts, blanks = _merge_wrapped_paras(list(texts), list(blanks))
             texts, blanks = _split_glued_paras(list(texts), list(blanks))
+
+            # 图片提取失败不应让整篇文档转换失败，故单独兜底
+            image_refs = []
+            if extract_images:
+                try:
+                    image_refs = collect_images(p, dst, p.stem, log=_emit)
+                except Exception as e:  # noqa: BLE001
+                    _emit(f"  [警告] {p.name} 图片提取失败：{e}")
 
             doc_title = p.stem
             expected = _title_piece_count(doc_title)
@@ -173,6 +183,7 @@ def convert(src, dst=None, flat=False, log=None, progress=None):
                 md = "\n".join(merged).rstrip() + "\n"
                 n_art, n_ch = sum(n_arts), sum(n_chs)
 
+            md = insert_images(md, image_refs)
             out_path.write_text(md, encoding="utf-8")
             cover = min(covers) if covers else 1.0
             if any(any(w.startswith("缺失") for w in ws) for _k, ws in warns_all):
@@ -188,6 +199,9 @@ def convert(src, dst=None, flat=False, log=None, progress=None):
                     note_parts.append(f"篇{ki}[{kind}]：" + "；".join(ws2))
                 elif ws2:
                     note_parts.append("；".join(ws2))
+            if image_refs:
+                img_dir = Path(image_refs[0]["rel_path"]).parent.as_posix()
+                note_parts.append(f"提取图片 {len(image_refs)} 张 → {img_dir}")
             note = "；".join(note_parts)
             rows.append([p.name,
                          kinds[0] if total_parts == 1 else f"合集（{total_parts}篇）",
